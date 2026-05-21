@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Heart</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:#000;overflow:hidden;cursor:pointer;
+    font-family:'PingFang SC','Microsoft YaHei','SimHei',sans-serif;
+    user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    width:100vw;height:100vh;position:relative;
+  }
+  #c{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:1;display:block}
+  #overlay{position:fixed;top:0;left:0;width:100%;height:100%;z-index:10;pointer-events:none}
+  #overlay.on{pointer-events:auto}
+
+  /* ── iOS Lock Screen ── */
+  #ls{position:fixed;top:0;left:0;width:100%;height:100%;z-index:20;display:none;flex-direction:column;align-items:center;pointer-events:auto}
+  #ls.on{display:flex}
+  .ls-bg{position:absolute;inset:0;background:linear-gradient(180deg,#0f0f1a 0%,#12122a 25%,#0d1b33 50%,#0a0a18 100%);z-index:0}
+  .ls-time{position:relative;z-index:1;margin-top:13vh;font-size:5rem;font-weight:250;color:#fff;letter-spacing:3px}
+  .ls-date{position:relative;z-index:1;font-size:1rem;color:#bbb;margin-top:6px;font-weight:400}
+  .ls-lock{position:relative;z-index:1;margin-top:7vh;opacity:0.5}
+  .ls-lock svg{width:20px;height:24px}
+  .ls-bottom{position:relative;z-index:1;margin-top:auto;margin-bottom:5vh;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .ls-shortcuts{display:flex;gap:22px}
+  .ls-sc{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:#fff;opacity:0.6}
+
+  /* Notification from TOP */
+  .ls-notif-wrap{position:absolute;top:0;left:0;width:100%;z-index:2;display:flex;justify-content:center;padding-top:8vh}
+  .ls-notif{
+    width:92%;max-width:370px;
+    background:rgba(255,255,255,0.10);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+    border-radius:15px;padding:13px 15px;display:flex;align-items:center;gap:11px;
+    cursor:pointer;transition:all 0.25s;border:1px solid rgba(255,255,255,0.12);
+    animation:notifIn 0.55s cubic-bezier(.16,1,.3,1) both;
+  }
+  .ls-notif:active{background:rgba(255,255,255,0.18);transform:scale(0.98)}
+  @keyframes notifIn{from{opacity:0;transform:translateY(-80px)}to{opacity:1;transform:translateY(0)}}
+  .ls-navatar{width:40px;height:40px;border-radius:9px;background-size:cover;background-position:center;flex-shrink:0}
+  .ls-ninfo{flex:1;min-width:0}
+  .ls-napp{font-size:0.7rem;color:rgba(255,255,255,0.6);margin-bottom:1px}
+  .ls-nname{font-size:0.85rem;color:#fff;font-weight:600}
+  .ls-nmsg{font-size:0.78rem;color:rgba(255,255,255,0.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ── WeChat ── */
+  #wc{position:fixed;top:0;left:0;width:100%;height:100%;z-index:20;display:none;background:#ededed;flex-direction:column;pointer-events:auto}
+  #wc.on{display:flex}
+  .wc-head{background:#1a1a1a;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px;z-index:2;min-height:52px}
+  .wc-back{font-size:1.4rem;cursor:pointer;width:30px;text-align:center;opacity:0.8}
+  .wc-back:active{opacity:0.5}
+  .wc-name{font-size:1.05rem;font-weight:600;flex:1;text-align:center;margin-right:30px}
+  .wc-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:13px;background:#ededed}
+  .wc-row{display:flex;gap:7px;align-items:flex-start;animation:msgIn .35s ease-out both}
+  .wc-row.me{flex-direction:row-reverse}
+  @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .wc-av{width:38px;height:38px;border-radius:4px;background-size:cover;background-position:center;flex-shrink:0}
+  .wc-bub{max-width:66%;padding:10px 13px;border-radius:5px;font-size:0.93rem;line-height:1.5;word-break:break-word}
+  .wc-row:not(.me) .wc-bub{background:#fff;color:#000}
+  .wc-row.me .wc-bub{background:#95ec69;color:#000}
+  .wc-bar{background:#f6f6f6;padding:8px 12px;display:none;align-items:center;gap:8px;border-top:1px solid #ddd}
+  .wc-bar.on{display:flex}
+  .wc-inp{flex:1;background:#fff;border:1px solid #ddd;border-radius:5px;padding:10px 13px;font-size:0.93rem;color:#333;min-height:18px}
+  .wc-send{background:#07c160;color:#fff;border:none;border-radius:5px;padding:9px 16px;font-size:0.88rem;cursor:pointer;font-weight:500;letter-spacing:1px}
+  .wc-send:active{opacity:0.75}
+
+  /* ── Option buttons ── */
+  .wc-options{
+    display:none;justify-content:center;gap:16px;
+    padding:12px;background:#f6f6f6;border-top:1px solid #ddd;
+  }
+  .wc-options.on{display:flex}
+  .wc-opt{
+    padding:10px 28px;border-radius:20px;border:1.5px solid #07c160;
+    background:#fff;color:#07c160;font-size:0.93rem;cursor:pointer;
+    font-weight:500;transition:all 0.2s;
+  }
+  .wc-opt:active{background:#07c160;color:#fff;transform:scale(0.96)}
+
+  /* ── Phrase display ── */
+  #phrase{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:15;pointer-events:none;opacity:0;
+    color:#fff;font-size:2rem;font-weight:bold;
+    text-align:center;letter-spacing:4px;
+    text-shadow:0 0 30px rgba(255,255,255,0.6),0 0 60px rgba(255,150,180,0.4);
+    transition:opacity 0.4s;
+  }
+  #phrase.show{opacity:1}
+
+  /* ── Image sequence ── */
+  #img-stage{
+    position:fixed;top:0;left:0;width:100%;height:100%;z-index:15;
+    display:none;background:#000;
+  }
+  #img-stage.on{display:flex;align-items:center;justify-content:center}
+  #img-stage .img-slot{
+    position:absolute;top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    max-width:90%;max-height:85%;
+    object-fit:contain;border-radius:8px;
+    transition:opacity 0.6s ease-in-out;
+  }
+
+  /* ── Story & Final text ── */
+  #story{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:17;pointer-events:none;opacity:0;
+    color:#fff;font-size:1.6rem;text-align:center;
+    letter-spacing:3px;font-weight:500;
+    text-shadow:0 0 25px rgba(255,255,255,0.5);
+    transition:opacity 0.8s;
+  }
+  #story.show{opacity:1}
+  #final{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:17;pointer-events:none;opacity:0;
+    color:#555;font-size:1.5rem;text-align:center;
+    letter-spacing:3px;font-weight:500;
+    transition:opacity 1s;
+  }
+  #final.show{opacity:1}
+
+  /* ── White screen texts ── */
+  #white-texts{
+    position:fixed;top:0;left:0;width:100%;height:100%;z-index:18;
+    display:none;background:#fff;flex-direction:column;
+    align-items:center;justify-content:center;
+    pointer-events:none;
+  }
+  #white-texts.on{display:flex}
+  #white-texts .wt-line{
+    font-size:1.6rem;color:#333;letter-spacing:3px;
+    opacity:0;transition:opacity 1.5s;
+    position:absolute;
+  }
+  #white-texts .wt-line.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay"></div>
+
+<!-- iOS Lock Screen -->
+<div id="ls">
+  <div class="ls-bg"></div>
+  <div class="ls-time" id="lstime">9:41</div>
+  <div class="ls-date" id="lsdate">5月20日 星期二</div>
+  <div class="ls-lock">
+    <svg viewBox="0 0 20 24"><rect x="2" y="10" width="16" height="13" rx="2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M6 10V6a4 4 0 018 0v4" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>
+  </div>
+  <div class="ls-notif-wrap">
+    <div class="ls-notif" id="lsnotif">
+      <div class="ls-navatar" id="lsav"></div>
+      <div class="ls-ninfo">
+        <div class="ls-napp">微信</div>
+        <div class="ls-nname">le10.2</div>
+        <div class="ls-nmsg">我特别想买这个hellokitty呀</div>
+      </div>
+    </div>
+  </div>
+  <div class="ls-bottom">
+    <div class="ls-shortcuts"><div class="ls-sc">🔦</div><div class="ls-sc">📷</div></div>
+  </div>
+</div>
+
+<!-- WeChat -->
+<div id="wc">
+  <div class="wc-head">
+    <div class="wc-back" id="wc-back">&larr;</div>
+    <div class="wc-name">le10.2</div>
+  </div>
+  <div class="wc-msgs" id="wcmsgs"></div>
+  <div class="wc-options" id="wcoptions">
+    <button class="wc-opt" data-opt="A">愿意</button>
+    <button class="wc-opt" data-opt="B">愿意什么</button>
+  </div>
+  <div class="wc-bar" id="wcbar">
+    <div class="wc-inp" id="wcinp"></div>
+    <button class="wc-send" id="wcsend">发送</button>
+  </div>
+</div>
+
+<!-- Phrase overlay -->
+<div id="phrase"></div>
+
+<!-- Image sequence stage -->
+<div id="img-stage">
+  <img class="img-slot" id="imgA" src="" alt="" style="opacity:0">
+  <img class="img-slot" id="imgB" src="" alt="" style="opacity:0">
+</div>
+
+<div id="story"></div>
+<div id="final"></div>
+
+<!-- White text sequence -->
+<div id="white-texts"></div>
+
+<script>
+// ═══════════════════ PATHS
+const MUSIC_PATH = 'VID_20260520_183742.mp3';
+const AVATAR_LE = 'avatar_le.jpg';
+const AVATAR_ME = 'avatar_me.jpg';
+const IMG_PATHS = ['img1.jpg','img2.jpg','img3.jpg','img4.jpg','img5.jpg','img6.jpg'];
+
+// ═══════════════════ AUDIO
+const A = {
+  actx: null, buf: null, src: null, gain: null, bgVol: 0.5, el: null, playing: false,
+  init() {
+    if (this.actx) return;
+    this.actx = new (window.AudioContext||window.webkitAudioContext)();
+    this.gain = this.actx.createGain();
+    this.gain.connect(this.actx.destination);
+    this.gain.gain.value = 0;
+  },
+  async load() {
+    this.el = new Audio(MUSIC_PATH); this.el.loop = true; this.el.volume = 0;
+    try { const r = await fetch(MUSIC_PATH); const ab = await r.arrayBuffer(); this.buf = await this.actx.decodeAudioData(ab); } catch(e) { this.buf = null; }
+  },
+  play() {
+    if (this.playing) return; this.playing = true;
+    // Resume AudioContext (may be suspended by browser)
+    if (this.actx && this.actx.state==='suspended') this.actx.resume();
+    if (this.buf) { this.src = this.actx.createBufferSource(); this.src.buffer = this.buf; this.src.loop = true; this.src.connect(this.gain); this.src.start(); }
+    else if (this.el) { this.el.play().catch(()=>{}); }
+  },
+  fadeIn(dur=1200) {
+    this.play(); const g=this.gain,el=this.el,t0=performance.now();
+    const ani=()=>{ const t=Math.min((performance.now()-t0)/dur,1); const v=(t<0.5?2*t*t:-1+(4-2*t)*t)*this.bgVol; if(g)g.gain.value=v; if(el)el.volume=v; if(t<1)requestAnimationFrame(ani); };
+    ani();
+  },
+  fadeOut(dur=1500) {
+    const g=this.gain,el=this.el,startV=g?g.gain.value:(el?el.volume:this.bgVol),t0=performance.now();
+    const ani=()=>{ const t=Math.min((performance.now()-t0)/dur,1); const v=startV*(1-t); if(g)g.gain.value=v; if(el)el.volume=v; if(t<1)requestAnimationFrame(ani); else { this.playing=false; if(this.src){try{this.src.stop()}catch(e){}} if(el){el.pause()} } };
+    ani();
+  },
+  setVol(v){ this.bgVol=v; if(this.gain)this.gain.gain.value=v; if(this.el)this.el.volume=v; },
+  // SFX
+  tone(f,type='sine',dur=100,vol=0.1,t=0){ if(!this.actx)return; const o=this.actx.createOscillator(),g=this.actx.createGain(); o.type=type;o.frequency.value=f; g.gain.setValueAtTime(vol,this.actx.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,this.actx.currentTime+t+dur/1000); o.connect(g);g.connect(this.actx.destination); o.start(this.actx.currentTime+t);o.stop(this.actx.currentTime+t+dur/1000+0.05); },
+  click(){this.tone(700,'sine',70,0.08);this.tone(1000,'sine',50,0.05);},
+  ripple(){this.tone(180,'sine',350,0.07);this.tone(250,'triangle',250,0.05,0.08);},
+  boom(){this.tone(50,'sawtooth',450,0.18);this.tone(100,'sawtooth',250,0.12,0.1);this.tone(150,'triangle',200,0.08,0.2);},
+  pop(){this.tone(850,'sine',55,0.07);},
+  chime(){this.tone(880,'triangle',180,0.08);this.tone(1100,'triangle',250,0.06,0.1);},
+  ding(){this.tone(1400,'sine',60,0.07);this.tone(1700,'sine',70,0.05,0.06);},
+  swoosh(){this.tone(400,'sine',80,0.05);},
+  rise(){this.tone(200,'sine',500,0.1);this.tone(350,'triangle',400,0.07,0.15);},
+  final(){this.tone(523,'triangle',350,0.08);this.tone(659,'triangle',350,0.06,0.15);this.tone(784,'triangle',500,0.07,0.3);}
+};
+
+// ═══════════════════ CANVAS
+const C = document.getElementById('c');
+const X = C.getContext('2d');
+let W = window.innerWidth||800, H = window.innerHeight||600;
+function R() { W=window.innerWidth||800; H=window.innerHeight||600; C.width=W; C.height=H; C.style.width=W+'px'; C.style.height=H+'px'; if(state===S.INIT||state===S.FINAL)initHeart(); if(state===S.VALE||state===S.CLICKING)placeSmallHearts(); }
+C.width=W; C.height=H; C.style.width=W+'px'; C.style.height=H+'px';
+addEventListener('resize',()=>setTimeout(R,50));
+
+// ═══════════════════ HEART MATH
+function hf(x,y){ const x2=x*x,y2=y*y,y3=y2*y; return (x2+y2-1)**3 - x2*y3; }
+function heartPixels(cx,cy,r,ps){
+  const out=[], sc=r*0.7;
+  const x0=Math.max(0,cx-r), x1=Math.min(W,cx+r);
+  const y0=Math.max(0,cy-r*1.05), y1=Math.min(H,cy+r*0.9);
+  for(let px=x0;px<x1;px+=ps) for(let py=y0;py<y1;py+=ps) if(hf((px-cx)/sc,-(py-cy)/sc)<=0.05) out.push({x:px,y:py});
+  return out;
+}
+function inHeart(mx,my,cx,cy,r){ const sc=r*0.7; return hf((mx-cx)/sc,-(my-cy)/sc)<=0.05; }
+function drawHeartBlocky(cx,cy,r,ps,color,alpha=1){ X.globalAlpha=alpha;X.fillStyle=color; const px=heartPixels(cx,cy,r,ps); px.forEach(p=>X.fillRect(p.x,p.y,ps,ps)); X.globalAlpha=1; return px; }
+function drawHeartFill(cx,cy,r,ps,progress){
+  const px=heartPixels(cx,cy,r,ps);
+  px.forEach(p=>{ const dx=p.x-cx,dy=p.y-cy,d=Math.sqrt(dx*dx+dy*dy),maxD=Math.sqrt(r*r+(r*1.05)**2); X.fillStyle = d<=progress*maxD?'#ff2d55':'#ffffff'; X.fillRect(p.x,p.y,ps,ps); });
+  return px;
+}
+function drawRosePetal(cx,cy,s,rot){
+  X.save();X.translate(cx,cy);X.rotate(rot);
+  X.beginPath();
+  X.moveTo(0,0);
+  X.bezierCurveTo(s*0.5,-s*0.35, s*0.4,-s*0.8, 0,-s);
+  X.bezierCurveTo(-s*0.4,-s*0.8, -s*0.5,-s*0.35, 0,0);
+  X.restore();
+}
+
+function drawSmoothRose(cx,cy,s,color,alpha=1){
+  X.save();
+  X.globalAlpha=alpha;
+
+  // Outer glow
+  const glow=X.createRadialGradient(cx,cy,s*0.1,cx,cy,s*0.85);
+  glow.addColorStop(0,'rgba(255,255,255,0.5)');
+  glow.addColorStop(0.4,'rgba(255,255,255,0.15)');
+  glow.addColorStop(1,'rgba(255,255,255,0)');
+  X.fillStyle=glow;
+  X.beginPath();X.arc(cx,cy,s*0.9,0,Math.PI*2);X.fill();
+
+  // Layer 1: outer petals (5 petals)
+  X.fillStyle=color;
+  for(let i=0;i<5;i++){ drawRosePetal(cx,cy,s*0.85,i*Math.PI*2/5); X.fill(); }
+
+  // Layer 2: middle petals (rotated, slightly smaller)
+  X.fillStyle='rgba(255,255,255,0.92)';
+  for(let i=0;i<5;i++){ drawRosePetal(cx,cy,s*0.58,i*Math.PI*2/5+Math.PI/5); X.fill(); }
+
+  // Layer 3: inner petals (smaller, rotated back)
+  X.fillStyle='rgba(255,255,255,0.85)';
+  for(let i=0;i<5;i++){ drawRosePetal(cx,cy,s*0.32,i*Math.PI*2/5); X.fill(); }
+
+  // Center bud
+  X.fillStyle='rgba(255,255,255,0.6)';
+  X.beginPath();X.arc(cx,cy,s*0.1,0,Math.PI*2);X.fill();
+
+  X.restore();
+}
+function drawSmallHeart(cx,cy,s){ X.beginPath(); const sc=s*0.08; for(let t=0;t<Math.PI*2;t+=0.08){ const x=16*Math.sin(t)**3,y=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)); t===0?X.moveTo(cx+x*sc,cy+y*sc):X.lineTo(cx+x*sc,cy+y*sc); } X.closePath();X.fill(); }
+
+// ═══════════════════ PARTICLES
+let particles=[], bgParticles=[];
+function spawnExplosion(cx,cy,ps,hp){ particles=[]; hp.forEach(p=>{ const dx=p.x-cx,dy=p.y-cy,d=Math.sqrt(dx*dx+dy*dy)+0.01,sp=1.5+Math.random()*7; particles.push({x:p.x,y:p.y,vx:dx/d*sp+(Math.random()-0.5)*3.5,vy:dy/d*sp+(Math.random()-0.5)*3.5-2,s:ps*(0.3+Math.random()*0.7),life:1,decay:0.004+Math.random()*0.018,c:Math.random()<0.5?'#ff2d55':'#ff6b8a'}); }); }
+function updateParticles(){ for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.x+=p.vx;p.y+=p.vy;p.vy+=0.04;p.life-=p.decay; if(p.life<=0)particles.splice(i,1); } }
+function drawParticles(){ particles.forEach(p=>{ X.globalAlpha=p.life;X.fillStyle=p.c; X.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s); }); X.globalAlpha=1; }
+function spawnBgParticles(){ bgParticles=[]; const colors=['#ff6b8a','#ffb3c6','#ffd1dc','#fff0f3','#ffe0e6','#ff9eb5']; for(let i=0;i<70;i++)bgParticles.push({x:Math.random()*W,y:Math.random()*(H+100),s:1.5+Math.random()*5,vx:(Math.random()-0.5)*0.25,vy:-0.2-Math.random()*1,life:Math.random(),maxL:1,type:Math.random()<0.45?'heart':'dot',c:colors[Math.floor(Math.random()*colors.length)]}); }
+function updateBgParticles(){ bgParticles.forEach(p=>{ p.x+=p.vx;p.y+=p.vy;p.life-=0.002; if(p.life<=0||p.y<-30){p.life=p.maxL;p.y=H+30;p.x=Math.random()*W;} if(p.x<-30)p.x=W+30;if(p.x>W+30)p.x=-30; }); }
+function drawBgParticles(alpha=1){ bgParticles.forEach(p=>{ const a=alpha*(0.3+0.35*(p.life/p.maxL));X.globalAlpha=a; if(p.type==='heart'){X.fillStyle=p.c;drawSmallHeart(p.x,p.y,p.s);}else{X.fillStyle=p.c;X.beginPath();X.arc(p.x,p.y,p.s/2,0,Math.PI*2);X.fill();} });X.globalAlpha=1; }
+
+// ═══════════════════ STATE
+const S={ INIT:0,FILL:1,EXPLODE:2,VALE:3,CLICKING:4,FADEOUT:5,LOCKSCREEN:6,CHAT:7,IMAGESEQ:8,STORY:9,FINAL:10,CHAT2:11,WHITEEND:12 };
+let state=S.INIT;
+let hcx,hcy,hr,hps, fillP=0, smallHearts=[], remaining=[], allClicked=false, allClickedTime=0, fadeAlpha=1;
+let finalScale=0, whiteAlpha=0, finalMsgShown=false;
+const PHRASES=['来打游戏呀','我在吃火鸡面','完了我睡不着了','我想逃离所有人','你是猪吗'];
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+
+function initHeart(){ hr=Math.min(W,H)*0.17; hcx=W/2; hcy=H/2-hr*0.05; hps=Math.max(4,Math.floor(hr/16)); }
+initHeart();
+function placeSmallHearts(){
+  const pos=[{cx:W*0.2,cy:H*0.25},{cx:W*0.5,cy:H*0.18},{cx:W*0.8,cy:H*0.25},{cx:W*0.28,cy:H*0.63},{cx:W*0.72,cy:H*0.63}];
+  smallHearts=pos.map(p=>({cx:p.cx,cy:p.cy,r:Math.min(W,H)*0.06,ps:Math.max(3,Math.floor(Math.min(W,H)*0.06/9)),clicked:false,pulse:Math.random()*Math.PI*2,scale:1,opacity:1}));
+}
+
+// ═══════════════════ RENDER LOOP
+let pulseT=0, lastT=0, expT=0;
+function loop(ts){
+  try{
+  const dt=lastT?Math.min(ts-lastT,50):16; lastT=ts;
+  X.clearRect(0,0,W,H); X.fillStyle='#000'; X.fillRect(0,0,W,H);
+  switch(state){
+    case S.INIT: pulseT+=0.025; const pulse=1+Math.sin(pulseT)*0.03, r2=hr*pulse, ps2=Math.max(3,Math.floor(r2/16)); drawHeartBlocky(hcx,hcy,r2,ps2,'#ffffff'); break;
+    case S.FILL: fillP+=0.022; if(fillP>=1){fillP=1;triggerExplode();break;} drawHeartFill(hcx,hcy,hr,hps,fillP); break;
+    case S.EXPLODE:{ const g=X.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H));g.addColorStop(0,'#140010');g.addColorStop(0.5,'#0a0008');g.addColorStop(1,'#000');X.fillStyle=g;X.fillRect(0,0,W,H); updateParticles();drawParticles();updateBgParticles();drawBgParticles(0.5); break; }
+    case S.VALE: case S.CLICKING:{
+      const g=X.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H));g.addColorStop(0,'#180012');g.addColorStop(0.35,'#0c0010');g.addColorStop(1,'#03000a');X.fillStyle=g;X.fillRect(0,0,W,H);
+      updateBgParticles();drawBgParticles();
+      smallHearts.forEach(sh=>{ if(sh.clicked)return; sh.pulse+=0.035; const p=1+Math.sin(sh.pulse)*0.055,sr=sh.r*p*sh.scale,sps=Math.max(3,Math.floor(sr/9)); drawHeartBlocky(sh.cx,sh.cy,sr,sps,'#ffffff',sh.opacity); });
+      smallHearts.forEach(sh=>{ if(!sh.clicked||sh.scale<=0.01)return; sh.scale*=0.82;sh.opacity*=0.8; const sr=sh.r*sh.scale*1.6,sps=Math.max(3,Math.floor(sr/7)); drawHeartBlocky(sh.cx,sh.cy,sr,sps,'#ff6b8a',sh.opacity); });
+      if(state===S.CLICKING){ const all=smallHearts.every(sh=>sh.clicked); if(all&&!allClicked){allClicked=true;allClickedTime=performance.now();} if(allClicked&&performance.now()-allClickedTime>1800)triggerFadeOut(); }
+      break;
+    }
+    case S.FADEOUT:{ const g=X.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H));g.addColorStop(0,'#180012');g.addColorStop(1,'#03000a');X.fillStyle=g;X.globalAlpha=fadeAlpha;X.fillRect(0,0,W,H); updateBgParticles();drawBgParticles(fadeAlpha); smallHearts.forEach(sh=>{if(sh.clicked)return;drawHeartBlocky(sh.cx,sh.cy,sh.r,sh.ps,'#ffffff',fadeAlpha);}); X.globalAlpha=1; fadeAlpha-=0.015; if(fadeAlpha<=0){fadeAlpha=0;showLockScreen();} break; }
+    case S.FINAL:{ if(whiteAlpha>0){X.fillStyle=`rgba(255,255,255,${whiteAlpha})`;X.fillRect(0,0,W,H);} if(finalScale>0&&whiteAlpha<1){ drawSmoothRose(hcx,hcy,finalScale,'#ffffff'); } break; }
+    case S.CHAT2:{ X.fillStyle='#000';X.fillRect(0,0,W,H); break; }
+  }
+  if(state===S.EXPLODE){ if(!expT)expT=performance.now(); if(performance.now()-expT>750){expT=0;enterVale();} }
+  }catch(e){console.error('Render error:',e);}
+  requestAnimationFrame(loop);
+}
+
+// ═══════════════════ TRANSITIONS
+function triggerFill(){state=S.FILL;fillP=0;A.ripple();}
+function triggerExplode(){state=S.EXPLODE;expT=performance.now(); const hp=heartPixels(hcx,hcy,hr,hps); spawnExplosion(hcx,hcy,hps,hp); A.boom();}
+function enterVale(){state=S.VALE;particles=[];bgParticles=[];spawnBgParticles();placeSmallHearts();remaining=shuffle(PHRASES);allClicked=false;fadeAlpha=1;A.chime();}
+function triggerFadeOut(){state=S.FADEOUT;fadeAlpha=1;}
+function showLockScreen(){
+  document.getElementById('ls').classList.add('on'); document.getElementById('overlay').classList.add('on'); C.style.display='none';
+  const now=new Date();
+  document.getElementById('lstime').textContent=`${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+  document.getElementById('lsdate').textContent=`${now.getMonth()+1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`;
+  document.getElementById('lsav').style.backgroundImage=`url("${AVATAR_LE}")`;
+  setTimeout(()=>A.ding(),300); state=S.LOCKSCREEN;
+}
+
+// ═══════════════════ CHAT (first session)
+let chatStage=0;
+function showChat(){
+  document.getElementById('ls').classList.remove('on'); document.getElementById('wc').classList.add('on'); document.getElementById('overlay').classList.add('on'); state=S.CHAT; chatStage=0;
+  const msgs=document.getElementById('wcmsgs'); msgs.innerHTML='';
+  function av(src){return`<div class="wc-av" style="background-image:url('${src}')"></div>`}
+  function addMsg(text,mine,delay){setTimeout(()=>{const r=document.createElement('div');r.className='wc-row'+(mine?' me':'');r.innerHTML=`${av(mine?AVATAR_ME:AVATAR_LE)}<div class="wc-bub">${text}</div>`;msgs.appendChild(r);msgs.scrollTop=msgs.scrollHeight;A.swoosh();},delay);}
+  addMsg('我特别想买这个hellokitty呀',false,350); addMsg('好可爱',true,800); addMsg('完了我睡不着了',true,1200);
+  setTimeout(()=>{chatStage=1;},1500);
+}
+function advanceChat(){
+  if(chatStage===1){const msgs=document.getElementById('wcmsgs');function av(src){return`<div class="wc-av" style="background-image:url('${src}')"></div>`}const r=document.createElement('div');r.className='wc-row';r.innerHTML=`${av(AVATAR_LE)}<div class="wc-bub">那我给你讲一个故事哄你睡觉好不好</div>`;msgs.appendChild(r);msgs.scrollTop=msgs.scrollHeight;A.swoosh();chatStage=2;}
+  else if(chatStage===2){document.getElementById('wcbar').classList.add('on');document.getElementById('wcinp').textContent='好，你说吧，我闭上眼睛了';chatStage=3;}
+}
+
+// ═══════════════════ IMAGE SEQUENCE
+let imgSeqIdx=0,imgSeqTimer=null,imgToggle=false;
+function startImageSequence(){
+  document.getElementById('wc').classList.remove('on');document.getElementById('overlay').classList.remove('on');document.getElementById('wcbar').classList.remove('on');
+  const stage=document.getElementById('img-stage');stage.classList.add('on');
+  document.getElementById('imgA').style.opacity='0';document.getElementById('imgB').style.opacity='0';
+  imgToggle=false;imgSeqIdx=0;showNextImage();
+}
+function showNextImage(){
+  if(imgSeqIdx>=IMG_PATHS.length){setTimeout(()=>{document.getElementById('img-stage').classList.remove('on');showStoryText();},600);return;}
+  const cur=imgToggle?document.getElementById('imgA'):document.getElementById('imgB');
+  const prev=imgToggle?document.getElementById('imgB'):document.getElementById('imgA');
+  cur.src=IMG_PATHS[imgSeqIdx];cur.style.opacity='1';
+  if(imgSeqIdx>0)prev.style.opacity='0';
+  imgToggle=!imgToggle;imgSeqIdx++;
+  imgSeqTimer=setTimeout(showNextImage,1500);
+}
+function showStoryText(){
+  const el=document.getElementById('story');el.textContent='好啦，故事讲完啦，快睡吧';el.classList.add('show');
+  setTimeout(()=>{el.classList.remove('show');showFinalHeart();},3000);
+}
+
+// ═══════════════════ FINAL HEART
+function showFinalHeart(){C.style.display='block';state=S.FINAL;initHeart();finalScale=hr;whiteAlpha=0;finalMsgShown=false;document.getElementById('final').classList.remove('show');}
+function triggerFinalExpand(){
+  A.rise();const t0=performance.now();
+  const ani=()=>{const el=performance.now()-t0;finalScale=hr*(1+el/800*8);if(finalScale>=Math.max(W,H)*1.4){finalScale=Math.max(W,H)*1.4;const wAni=()=>{whiteAlpha+=0.025;if(whiteAlpha>=1){whiteAlpha=1;showFinalMsg();return;}requestAnimationFrame(wAni);};requestAnimationFrame(wAni);return;}requestAnimationFrame(ani);};
+  requestAnimationFrame(ani);
+}
+function showFinalMsg(){document.getElementById('final').textContent='我会一直陪着你的';document.getElementById('final').classList.add('show');A.final();setTimeout(()=>{_finalClickReady=true;},500);}
+
+// ═══════════════════ RETURN TO CHAT (phase 2)
+function returnToChat(){
+  document.getElementById('final').classList.remove('show');
+  // Fade canvas to black then show chat
+  let overlayA=0;
+  const ani=()=>{
+    overlayA+=0.04;
+    if(overlayA>=1){overlayA=1;
+      C.style.display='none';
+      document.getElementById('wc').classList.add('on');
+      document.getElementById('overlay').classList.add('on');
+      initChat2();
+      state=S.CHAT2;
+      return;
+    }
+    X.fillStyle=`rgba(0,0,0,${overlayA})`;X.fillRect(0,0,W,H);
+    requestAnimationFrame(ani);
+  };
+  ani();
+}
+
+// ═══════════════════ CHAT PHASE 2 — Branching dialogue
+let c2={branch:null,step:0,ready:false};
+const MSGS=document.getElementById('wcmsgs');
+const OPTIONS=document.getElementById('wcoptions');
+const BAR=document.getElementById('wcbar');
+const INP=document.getElementById('wcinp');
+
+function av(src){return`<div class="wc-av" style="background-image:url('${src}')"></div>`}
+function addMsg2(text,mine,delay){setTimeout(()=>{const r=document.createElement('div');r.className='wc-row'+(mine?' me':'');r.innerHTML=`${av(mine?AVATAR_ME:AVATAR_LE)}<div class="wc-bub">${text}</div>`;MSGS.appendChild(r);MSGS.scrollTop=MSGS.scrollHeight;A.swoosh();},delay);}
+function addMsg2Now(text,mine){const r=document.createElement('div');r.className='wc-row'+(mine?' me':'');r.innerHTML=`${av(mine?AVATAR_ME:AVATAR_LE)}<div class="wc-bub">${text}</div>`;MSGS.appendChild(r);MSGS.scrollTop=MSGS.scrollHeight;A.swoosh();}
+
+function initChat2(){
+  MSGS.innerHTML='';OPTIONS.classList.remove('on');BAR.classList.remove('on');
+  c2={branch:null,step:0,ready:false};
+  // le10.2: "睡着了吗"
+  addMsg2('睡着了吗',false,300);
+  // Show input "没有"
+  setTimeout(()=>{INP.textContent='没有';BAR.classList.add('on');c2.step=1;},600);
+}
+
+function sendChat2(){
+  const t=INP.textContent;
+  if(c2.step===1){ // "没有"
+    addMsg2Now(t,true); BAR.classList.remove('on'); c2.step=10;
+    addMsg2('服了你了',false,2000);
+    addMsg2('那你愿意吗',false,3200);
+    setTimeout(()=>{ OPTIONS.classList.add('on'); c2.step=2; },4000);
+  }
+  else if(c2.step===20){ // "不愿意"
+    addMsg2Now('不愿意',true); BAR.classList.remove('on'); c2.branch='B'; c2.step=21;
+    setTimeout(()=>addMsg2Now('?',false),1000);
+    setTimeout(()=>addMsg2Now('你刚刚不是愿意吗',false),1400);
+    setTimeout(()=>{ INP.textContent='我反悔了'; BAR.classList.add('on'); c2.step=26; },2800);
+  }
+  else if(c2.step===26){ // "我反悔了"
+    addMsg2Now('我反悔了',true); BAR.classList.remove('on'); c2.step=27;
+    addMsg2('为什么',false,2000);
+    setTimeout(()=>{ INP.textContent='不告诉你'; BAR.classList.add('on'); c2.step=28; },2500);
+  }
+  else if(c2.step===28){ // "不告诉你"
+    addMsg2Now('不告诉你',true); BAR.classList.remove('on'); c2.step=29;
+    setTimeout(()=>{
+      addMsg2Now('我不知道',true);
+      addMsg2('你太坏了，我真讨厌你',false,1000);
+      setTimeout(()=>endDialogue(),3200);
+    },1000);
+  }
+}
+
+// Branch A: "愿意"
+function branchA(){
+  OPTIONS.classList.remove('on'); c2.branch='A';
+  addMsg2Now('愿意',true);
+  addMsg2('真的吗，我也不知道为什么我突然就说出来了，我.......',false,2000);
+  setTimeout(()=>{ c2.step=15; c2.ready=true; },2500);
+}
+
+// Branch B: "愿意什么"
+function branchB(){
+  OPTIONS.classList.remove('on'); c2.branch='B';
+  addMsg2Now('愿意什么',true);
+  addMsg2('愿意把你的火鸡面给我吃吗哈哈哈，我现在好饿TWT',false,2000);
+  setTimeout(()=>{
+    addMsg2Now('你想说的不是这个吧',true);
+    addMsg2Now('没事，你告诉我吧，我会同意的',true);
+    addMsg2('真的吗，你愿意......',false,800);
+    setTimeout(()=>{ INP.textContent='不愿意'; BAR.classList.add('on'); c2.step=20; },1200);
+  },2500);
+}
+
+function endDialogue(){
+  OPTIONS.classList.remove('on');BAR.classList.remove('on');
+  document.getElementById('wc').classList.remove('on');
+  document.getElementById('overlay').classList.remove('on');
+  C.style.display='block';
+  state=S.FINAL; // dummy, we'll handle white screen
+  // Fade to pure white
+  let wa=0;
+  const ani=()=>{
+    wa+=0.02;
+    X.fillStyle=`rgba(255,255,255,${wa})`;X.fillRect(0,0,W,H);
+    if(wa>=1){wa=1;startWhiteTexts();return;}
+    requestAnimationFrame(ani);
+  };
+  ani();
+}
+
+// ═══════════════════ WHITE SCREEN TEXT SEQUENCE
+const WHITE_TEXTS=['其实','无论你选哪一个','我都默默的在这里','不需要结果','不需要任何','唯一需要一件事情','你也站在那里'];
+function startWhiteTexts(){
+  C.style.display='none';
+  const container=document.getElementById('white-texts');
+  container.innerHTML='';
+  container.classList.add('on');
+
+  setTimeout(()=>{
+    let idx=0;
+    function showNext(){
+      if(idx>=WHITE_TEXTS.length){return;}
+      const line=document.createElement('div');
+      line.className='wt-line';line.textContent=WHITE_TEXTS[idx];
+      container.appendChild(line);
+      requestAnimationFrame(()=>{line.classList.add('show');});
+      idx++;
+      if(idx<WHITE_TEXTS.length){
+        // Fade out previous line 0.5s before next appears
+        setTimeout(()=>{line.classList.remove('show');},2500);
+        setTimeout(showNext,3000);
+      } else {
+        setTimeout(()=>{},3500);
+      }
+    }
+    showNext();
+  },1000);
+}
+
+// ═══════════════════ OPTION BUTTONS
+document.getElementById('wcoptions').addEventListener('click',e=>{
+  const opt=e.target.closest('.wc-opt');
+  if(!opt||c2.step!==2)return;
+  const choice=opt.dataset.opt;
+  A.click();
+  if(choice==='A')branchA();
+  else branchB();
+});
+
+// ═══════════════════ NORMAL TEXT PHRASE
+function showPhrase(text){const el=document.getElementById('phrase');el.textContent=text;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2000);}
+
+// ═══════════════════ CANVAS CLICKS
+C.addEventListener('click',e=>{
+  const rect=C.getBoundingClientRect();
+  const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  if(state===S.INIT){if(inHeart(mx,my,hcx,hcy,hr)){A.click();triggerFill();}}
+  else if(state===S.VALE||state===S.CLICKING){
+    for(let sh of smallHearts){if(!sh.clicked&&inHeart(mx,my,sh.cx,sh.cy,sh.r)){sh.clicked=true;A.pop();if(remaining.length>0)showPhrase(remaining.shift());if(state===S.VALE){state=S.CLICKING;allClicked=false;allClickedTime=0;}break;}}
+  }
+  else if(state===S.FINAL){const dx=mx-hcx,dy=my-hcy;if(!finalMsgShown&&Math.sqrt(dx*dx+dy*dy)<(finalScale||hr)){finalMsgShown=true;triggerFinalExpand();}}
+});
+
+// ═══════════════════ CHAT + NOTIFICATION EVENTS
+document.getElementById('lsnotif').addEventListener('click',e=>{e.stopPropagation();showChat();});
+document.getElementById('wc').addEventListener('click',e=>{
+  if(e.target.closest('#wcsend'))return;
+  if(e.target.closest('#wcbar'))return;
+  if(e.target.closest('#wcoptions'))return;
+  // Chat phase 1
+  if(state===S.CHAT)advanceChat();
+  // Chat phase 2 branch A — click to send message after le10.2's response
+  if(state===S.CHAT2){
+    if(c2.branch==='A'&&c2.step===15&&c2.ready){
+      c2.ready=false;
+      addMsg2Now('我愿意把我的火鸡面给你吃哈哈哈哈，你不是说你饿了吗哈哈哈',true);
+      setTimeout(()=>endDialogue(),2000);
+      c2.step=99;
+    }
+    // Branch B — click after le10.2 says "真的吗，你愿意......"
+    // Actually this is triggered by the send button flow
+  }
+});
+document.getElementById('wcsend').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(state===S.CHAT&&chatStage===3){A.swoosh();startImageSequence();}
+  if(state===S.CHAT2)sendChat2();
+});
+document.getElementById('wc-back').addEventListener('click',()=>{});
+
+// ═══════════════════ FINAL MESSAGE CLICK → return to chat
+let _finalClickReady = false;
+document.addEventListener('click',e=>{
+  if(!_finalClickReady) return;
+  if(e.target.closest('#wc') || e.target.closest('#ls')) return;
+  _finalClickReady = false;
+  returnToChat();
+});
+
+// ═══════════════════ BOOT
+function boot(){
+  A.init();
+  X.fillStyle='#000';X.fillRect(0,0,W,H);initHeart();
+  const dbg=heartPixels(hcx,hcy,hr,hps);X.fillStyle='#ffffff';dbg.forEach(p=>X.fillRect(p.x,p.y,hps,hps));
+  requestAnimationFrame(loop);
+  document.addEventListener('click',function once(){A.fadeIn(1200);},{once:true});
+  A.load().catch(()=>console.log('Audio unavailable'));
+
+  // Preload all images
+  [AVATAR_LE, AVATAR_ME, ...IMG_PATHS].forEach(src=>{ const img=new Image(); img.src=src; });
+}
+boot();
+console.log('💖 Ready');
+</script>
+</body>
+</html>
